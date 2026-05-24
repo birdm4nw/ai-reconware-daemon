@@ -1,0 +1,126 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  * {
+    box-sizing: border-box;
+  }
+
+  body {
+    @apply bg-[#020817] text-gray-100 font-sans antialiased;
+    margin: 0;
+  }
+
+  ::-webkit-scrollbar {
+    width: 5px;
+  }
+  ::-webkit-scrollbar-track {
+    background: #020817;
+  }
+  ::-webkit-scrollbar-thumb {
+    @apply bg-indigo-900/50 rounded-full;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    @apply bg-indigo-800/60;
+  }
+}
+
+@layer components {
+  /* --- Glass card --- */
+  .card {
+    @apply relative rounded-2xl p-5;
+    background: rgba(15, 23, 42, 0.55);
+    border: 1px solid rgba(99, 102, 241, 0.1);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+  }
+  .card:hover {
+    border-color: rgba(99, 102, 241, 0.18);
+  }
+
+  /* --- Stat card --- */
+  .stat-card {
+    @apply card flex flex-col gap-1 cursor-pointer transition-all duration-300;
+  }
+  .stat-card:hover {
+    border-color: rgba(99, 102, 241, 0.25);
+    box-shadow: 0 0 30px -8px rgba(99, 102, 241, 0.15);
+    transform: translateY(-1px);
+  }
+
+  /* --- Verdict badges --- */
+  .badge-malicious {
+    @apply inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold;
+    background: rgba(239, 68, 68, 0.12);
+    color: #f87171;
+    border: 1px solid rgba(239, 68, 68, 0.2);
+  }
+
+  .badge-benign {
+    @apply inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold;
+    background: rgba(52, 211, 153, 0.12);
+    color: #34d399;
+    border: 1px solid rgba(52, 211, 153, 0.2);
+  }
+
+  /* --- Primary button with gradient --- */
+  .btn-primary {
+    @apply px-5 py-2.5 text-white text-sm font-semibold rounded-xl transition-all duration-300 disabled:opacity-40 disabled:cursor-not-allowed;
+    background: linear-gradient(135deg, #6366f1 0%, #8b5cf6 50%, #c026d3 100%);
+    box-shadow: 0 0 20px -5px rgba(99, 102, 241, 0.4);
+  }
+  .btn-primary:hover:not(:disabled) {
+    box-shadow: 0 0 30px -5px rgba(99, 102, 241, 0.6);
+    transform: translateY(-1px);
+  }
+
+  /* --- Ghost button --- */
+  .btn-ghost {
+    @apply px-5 py-2.5 text-gray-300 text-sm font-medium rounded-xl transition-all duration-300;
+    background: rgba(99, 102, 241, 0.08);
+    border: 1px solid rgba(99, 102, 241, 0.15);
+  }
+  .btn-ghost:hover {
+    background: rgba(99, 102, 241, 0.15);
+    border-color: rgba(99, 102, 241, 0.3);
+    color: #e0e7ff;
+  }
+
+  /* --- Input --- */
+  .input {
+    @apply w-full rounded-xl px-4 py-2.5 text-sm text-gray-100 placeholder-gray-500 focus:outline-none transition-all duration-300;
+    background: rgba(15, 23, 42, 0.8);
+    border: 1px solid rgba(99, 102, 241, 0.12);
+  }
+  .input:focus {
+    border-color: rgba(99, 102, 241, 0.4);
+    box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.08);
+  }
+
+  /* --- Ambient background glow --- */
+  .bg-ambient {
+    position: relative;
+  }
+  .bg-ambient::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    pointer-events: none;
+    background:
+      radial-gradient(800px circle at 20% 10%, rgba(99, 102, 241, 0.06), transparent 60%),
+      radial-gradient(600px circle at 80% 30%, rgba(192, 38, 211, 0.04), transparent 60%);
+    z-index: 0;
+  }
+
+  /* --- Table styles --- */
+  .table-row-hover {
+    @apply transition-colors duration-200 cursor-pointer;
+  }
+  .table-row-hover:hover {
+    background: rgba(99, 102, 241, 0.05);
+  }
+}

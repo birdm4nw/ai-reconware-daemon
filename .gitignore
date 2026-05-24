@@ -1,0 +1,38 @@
+# Environment & secrets
+.env
+.env.*
+!.env.example
+venv/
+__pycache__/
+*.pyc
+
+# TOTP QR codes (contain auth secrets)
+totp_qr_*.png
+
+# ML models (too large for git)
+ml/models/*.h5
+ml/models/*.keras
+
+# ML results (optional — regenerable)
+ml/results/
+
+# Dataset (too large for git — 20k+ images)
+maldeb-dataset/
+
+# Uploads & visualizations (runtime data)
+uploads/
+
+# Node
+frontend/node_modules/
+frontend/dist/
+
+# IDE
+.vscode/
+.idea/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
