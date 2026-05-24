@@ -39,3 +39,4 @@ python telegram_bot/bot.py
 
 MalDeb: 10,424 Benign + 10,424 Malicious binary visualization images.
 Split: 70% train / 15% val / 15% test (stratified).
+- [MalDeb Dataset - Kaggle](https://www.kaggle.com/datasets/saquib7hussain/maldeb-dataset)
