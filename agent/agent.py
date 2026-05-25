@@ -18,6 +18,7 @@ sys.path.insert(0, str(ROOT))
 from agent.tools.binary_strings import analyze_strings
 from agent.tools.file_info import get_file_info
 from agent.tools.yara_scan import scan as yara_scan
+from agent.tools.virustotal import lookup_by_hash as vt_lookup
 
 OLLAMA_BASE_URL = os.environ.get("OLLAMA_BASE_URL", "http://localhost:11434")
 OLLAMA_MODEL = os.environ.get("OLLAMA_MODEL", "llama3.2:3b")
@@ -55,6 +56,23 @@ def call_ollama(prompt: str) -> str:
         })
 
 
+def _format_vt_for_prompt(vt: dict) -> str:
+    if not vt.get("available"):
+        return f"VirusTotal lookup unavailable — {vt.get('reason', 'unknown reason')}.\n" \
+               f"This means the file is not in VT's database, which can indicate a NOVEL " \
+               f"sample (e.g., freshly compiled, internal tooling, or zero-day)."
+    return (
+        f"VirusTotal verdict: {vt['verdict'].upper()}\n"
+        f"Detection ratio: {vt['detection_ratio']} engines\n"
+        f"Threat family: {vt.get('family') or 'not classified'}\n"
+        f"First seen on VT: {vt.get('first_seen', 'unknown')}\n"
+        f"Last analyzed: {vt.get('last_analysis', 'unknown')}\n"
+        f"VT community tags: {', '.join(vt.get('tags', [])[:10]) or 'none'}\n"
+        f"Sample of flagged engines: "
+        f"{', '.join([e['engine'] for e in vt.get('top_flagged_engines', [])]) or 'none'}"
+    )
+
+
 def build_analysis_prompt(static_results: dict) -> str:
     return f"""
 Analyze the following static analysis results for a binary file and provide your assessment.
@@ -71,7 +89,13 @@ Suspicious strings (sample):
 === YARA MATCHES ===
 {json.dumps(static_results['yara_matches'], indent=2)}
 
+=== VIRUSTOTAL THREAT INTELLIGENCE ===
+{_format_vt_for_prompt(static_results['virustotal'])}
+
 Based on the above, provide your malware analysis assessment in JSON format.
+When ML classification, static heuristics, and VirusTotal disagree, explicitly
+discuss the discrepancy in your summary and weight industry consensus (VT)
+appropriately.
 """
 
 
@@ -85,13 +109,18 @@ def run_analysis(binary_path: str) -> dict:
     string_analysis = analyze_strings(file_bytes)
     yara_matches = yara_scan(file_bytes)
 
+    # VirusTotal threat-intel lookup (hash-only — never uploads)
+    sha256 = file_info["hashes"]["sha256"]
+    virustotal = vt_lookup(sha256)
+
     static_results = {
         "file_info": file_info,
         "string_analysis": string_analysis,
         "yara_matches": yara_matches,
+        "virustotal": virustotal,
     }
 
-    # LLM synthesis
+    # LLM synthesis (now receives VT context too)
     prompt = build_analysis_prompt(static_results)
     llm_response_raw = call_ollama(prompt)
 
@@ -114,6 +143,7 @@ def run_analysis(binary_path: str) -> dict:
         "yara_matches": yara_matches,
         "imports_found": file_info["imports_found"],
         "hashes": file_info["hashes"],
+        "virustotal_data": virustotal,
         "agent_summary": llm_result.get("agent_summary", ""),
         "risk_level": llm_result.get("risk_level", "UNKNOWN"),
         "impact_assessment": llm_result.get("impact_assessment", ""),

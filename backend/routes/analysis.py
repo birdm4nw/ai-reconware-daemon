@@ -70,6 +70,7 @@ def deep_dive(analysis_id):
         entropy=agent_result.get("entropy"),
         file_type=agent_result.get("file_type"),
         imports_found=agent_result.get("imports_found", []),
+        virustotal_data=agent_result.get("virustotal_data") or None,
         agent_summary=agent_result.get("agent_summary", ""),
         impact_assessment=agent_result.get("impact_assessment", ""),
     )

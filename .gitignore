@@ -36,3 +36,14 @@ Thumbs.db
 
 # Logs
 *.log
+
+# Compiled demo binaries (regenerable from sources/ via mingw-w64)
+# We commit the C sources but not the .exe to avoid AV flags during clone
+demo-samples/*.exe
+
+# Local Claude harness state
+.claude/
+
+# Editor backups
+*~
+.swp

@@ -48,15 +48,15 @@ export default function Dashboard() {
   }));
 
   return (
-    <div className="p-6 space-y-6">
+    <div className="p-4 sm:p-6 space-y-4 sm:space-y-6">
       {/* Header */}
       <div>
-        <h1 className="text-2xl font-bold text-white">Dashboard</h1>
+        <h1 className="text-xl sm:text-2xl font-bold text-white">Dashboard</h1>
         <p className="text-xs text-indigo-300/40 mt-1 font-medium">Binary analysis overview</p>
       </div>
 
       {/* Stat cards */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
         <StatCard
           icon={<Activity className="w-5 h-5 text-indigo-400" />}
           label="Total Analyses"
@@ -92,7 +92,7 @@ export default function Dashboard() {
       </div>
 
       {/* Charts */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-3 sm:gap-4">
         {/* Pie */}
         <div className="card">
           <h2 className="text-sm font-semibold text-gray-200 mb-4">Verdict Distribution</h2>
@@ -206,12 +206,12 @@ function StatCard({
         <div className={`absolute inset-0 bg-gradient-to-br ${accentClass} pointer-events-none rounded-2xl`} />
       )}
       <div className="relative z-10">
-        <div className="flex items-center justify-between mb-3">
-          <span className="text-[11px] text-indigo-300/40 font-medium uppercase tracking-wider">{label}</span>
-          {icon}
+        <div className="flex items-center justify-between mb-2 sm:mb-3 gap-2">
+          <span className="text-[10px] sm:text-[11px] text-indigo-300/40 font-medium uppercase tracking-wider truncate">{label}</span>
+          <span className="shrink-0">{icon}</span>
         </div>
-        <span className={`text-2xl font-bold ${color}`}>{value.toLocaleString()}</span>
-        {sub && <span className="block text-[10px] text-indigo-300/25 mt-1">{sub}</span>}
+        <span className={`text-xl sm:text-2xl font-bold ${color}`}>{value.toLocaleString()}</span>
+        {sub && <span className="block text-[10px] text-indigo-300/25 mt-1 truncate">{sub}</span>}
       </div>
     </div>
   );

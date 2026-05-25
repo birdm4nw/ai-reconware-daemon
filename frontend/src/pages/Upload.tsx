@@ -1,8 +1,9 @@
 import { useState, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
-import { Upload as UploadIcon, File, Loader2, AlertCircle } from "lucide-react";
+import { Upload as UploadIcon, File, Loader2, AlertCircle, Microscope, Cpu, ShieldCheck, Network } from "lucide-react";
 import { uploadFile, analyzeFile, type ModelScores } from "../lib/api";
 import VerdictBadge from "../components/VerdictBadge";
+import { modelLean, maliciousProbability } from "../lib/scores";
 
 type Step = "upload" | "analyzing" | "result";
 
@@ -46,11 +47,35 @@ export default function UploadPage() {
   };
 
   return (
-    <div className="p-6 max-w-2xl mx-auto space-y-6">
+    <div className="p-4 sm:p-6 max-w-2xl mx-auto space-y-4 sm:space-y-6">
       <div>
-        <h1 className="text-2xl font-bold text-white">Upload Binary</h1>
-        <p className="text-xs text-indigo-300/40 mt-1 font-medium">Submit a file for malware classification</p>
+        <h1 className="text-xl sm:text-2xl font-bold text-white flex items-center gap-2.5">
+          <Microscope className="w-5 h-5 sm:w-6 sm:h-6 text-indigo-400" />
+          New Analysis
+        </h1>
+        <p className="text-xs text-indigo-300/40 mt-1 font-medium">Submit a binary for ML-based malware classification</p>
       </div>
+
+      {/* Context card — only on the upload step, hidden when analyzing/result */}
+      {step === "upload" && (
+        <div className="card space-y-3 overflow-hidden">
+          <div className="absolute inset-0 bg-gradient-to-br from-indigo-500/[0.04] via-transparent to-fuchsia-500/[0.04] pointer-events-none rounded-2xl" />
+          <div className="relative z-10 space-y-3">
+            <p className="text-xs text-gray-400 leading-relaxed">
+              Drop a binary executable below. ReconWare converts the raw bytes into a 224×224 grayscale
+              image (<a href="https://vision.ece.ucsb.edu/research/signal-processing-malware-analysis"
+                target="_blank" rel="noreferrer"
+                className="text-indigo-300 hover:text-indigo-200 underline decoration-dotted underline-offset-2">Nataraj 2011</a>),
+              then runs it through an ensemble of three convolutional networks.
+            </p>
+            <div className="grid grid-cols-3 gap-2 pt-1">
+              <ContextItem icon={<Cpu className="w-3 h-3" />} label="3 CNN models" />
+              <ContextItem icon={<ShieldCheck className="w-3 h-3" />} label="Ensemble verdict" />
+              <ContextItem icon={<Network className="w-3 h-3" />} label="Telegram notify" />
+            </div>
+          </div>
+        </div>
+      )}
 
       {step === "upload" && (
         <>
@@ -61,7 +86,7 @@ export default function UploadPage() {
             onDrop={handleDrop}
             onClick={() => document.getElementById("file-input")?.click()}
             className={`
-              border-2 border-dashed rounded-2xl p-12 text-center cursor-pointer transition-all duration-300
+              border-2 border-dashed rounded-2xl p-6 sm:p-12 text-center cursor-pointer transition-all duration-300
               ${dragging
                 ? "border-indigo-500/60 bg-indigo-500/[0.06] shadow-glow"
                 : "border-indigo-500/15 hover:border-indigo-500/30 hover:bg-indigo-500/[0.03]"
@@ -85,8 +110,9 @@ export default function UploadPage() {
               </div>
             ) : (
               <>
-                <p className="text-sm text-gray-400 font-medium">Drop a binary file here or click to browse</p>
-                <p className="text-xs text-indigo-300/25 mt-2">.exe .dll .elf .bin .apk .pdf and more</p>
+                <p className="text-sm text-gray-400 font-medium">Drop a Windows PE binary here or click to browse</p>
+                <p className="text-xs text-indigo-300/25 mt-2">.exe .dll .sys .scr .cpl .drv .ocx</p>
+                <p className="text-[10px] text-indigo-300/20 mt-1">trained on Windows PE only — see Workflow for details</p>
               </>
             )}
           </div>
@@ -145,7 +171,12 @@ export default function UploadPage() {
         </div>
       )}
 
-      {step === "result" && result && (
+      {step === "result" && result && (() => {
+        const malProb = maliciousProbability({
+          verdict: result.verdict as "malicious" | "benign",
+          confidence: result.confidence,
+        });
+        return (
         <div className="space-y-4">
           {/* Verdict */}
           <div className="card text-center space-y-4 py-10 overflow-hidden">
@@ -158,29 +189,46 @@ export default function UploadPage() {
                 <VerdictBadge verdict={result.verdict as "malicious" | "benign"} size="lg" />
               </div>
               <p className="text-4xl font-bold text-white mt-3">{(result.confidence * 100).toFixed(1)}%</p>
-              <p className="text-xs text-indigo-300/25 mt-1">confidence</p>
+              <p className="text-xs text-indigo-300/25 mt-1">confidence in the verdict</p>
+              <p className="text-[10px] text-indigo-300/40 mt-2.5 font-mono">
+                ensemble malicious probability: {(malProb * 100).toFixed(1)}%
+              </p>
             </div>
           </div>
 
           {/* Per-model scores */}
           <div className="card space-y-3">
-            <h2 className="text-sm font-semibold text-gray-200">Per-Model Scores</h2>
-            {Object.entries(result.modelScores).map(([name, score]) => (
-              <div key={name}>
-                <div className="flex justify-between text-xs mb-1.5">
-                  <span className="text-gray-400 font-medium">{name}</span>
-                  <span className={score >= 0.5 ? "text-red-400" : "text-emerald-400"}>
-                    {(score * 100).toFixed(1)}%
-                  </span>
+            <div className="flex items-center justify-between">
+              <h2 className="text-sm font-semibold text-gray-200">Per-Model Scores</h2>
+              <span className="text-[9px] text-indigo-300/30 uppercase tracking-wider">P(malicious)</span>
+            </div>
+            {Object.entries(result.modelScores).map(([name, score]) => {
+              const lean = modelLean(score);
+              return (
+                <div key={name}>
+                  <div className="flex justify-between items-center text-xs mb-1.5 gap-2">
+                    <span className="text-gray-400 font-medium">{name}</span>
+                    <div className="flex items-center gap-2">
+                      <span className={`text-[10px] px-2 py-0.5 rounded-md border font-medium ${lean.chipCls}`}>
+                        {lean.label}
+                      </span>
+                      <span className={`${lean.textCls} font-mono w-12 text-right`}>
+                        {(score * 100).toFixed(1)}%
+                      </span>
+                    </div>
+                  </div>
+                  <div className="w-full bg-indigo-950/50 rounded-full h-1.5">
+                    <div
+                      className={`h-1.5 rounded-full transition-all duration-500 ${lean.barCls}`}
+                      style={{ width: `${score * 100}%` }}
+                    />
+                  </div>
                 </div>
-                <div className="w-full bg-indigo-950/50 rounded-full h-1.5">
-                  <div
-                    className={`h-1.5 rounded-full transition-all duration-500 ${score >= 0.5 ? "bg-red-500" : "bg-emerald-500"}`}
-                    style={{ width: `${score * 100}%` }}
-                  />
-                </div>
-              </div>
-            ))}
+              );
+            })}
+            <p className="text-[10px] text-indigo-300/30 leading-relaxed pt-2 border-t border-indigo-500/[0.06]">
+              Each model outputs <span className="font-mono">P(malicious)</span> in [0, 1]. The ensemble averages them; verdict = malicious if mean ≥ 0.5.
+            </p>
           </div>
 
           {/* Actions */}
@@ -196,7 +244,17 @@ export default function UploadPage() {
             </button>
           </div>
         </div>
-      )}
+        );
+      })()}
+    </div>
+  );
+}
+
+function ContextItem({ icon, label }: { icon: React.ReactNode; label: string }) {
+  return (
+    <div className="flex items-center gap-1.5 text-[10px] text-indigo-300/60 font-medium">
+      <span className="text-indigo-400">{icon}</span>
+      <span className="truncate">{label}</span>
     </div>
   );
 }

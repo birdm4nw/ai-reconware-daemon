@@ -24,18 +24,19 @@ services:
     ports:
       - "5000:5000"
     environment:
-      FLASK_ENV: development
+      FLASK_ENV: production
       DATABASE_URL: postgresql://reconware_user:${POSTGRES_PASSWORD:-devpassword}@db:5432/reconware_db
-      SECRET_KEY: ${SECRET_KEY:-dev-secret}
+      SECRET_KEY: ${SECRET_KEY:-dev-secret-change-me}
       OLLAMA_BASE_URL: http://ollama:11434
       OLLAMA_MODEL: ${OLLAMA_MODEL:-llama3.2:3b}
       TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
       TELEGRAM_CHAT_ID: ${TELEGRAM_CHAT_ID:-}
+      AZURE_STORAGE_CONNECTION_STRING: ${AZURE_STORAGE_CONNECTION_STRING:-}
+      AZURE_BLOB_CONTAINER: ${AZURE_BLOB_CONTAINER:-binaries}
     depends_on:
       db:
         condition: service_healthy
     volumes:
-      - ..:/app
       - uploads:/app/uploads
 
   frontend:
@@ -58,12 +59,19 @@ services:
     build:
       context: ..
       dockerfile: docker/Dockerfile.backend
-    command: python telegram_bot/bot.py
+    command: python -m telegram_bot.bot
     environment:
       TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+      TELEGRAM_CHAT_ID: ${TELEGRAM_CHAT_ID:-}
       BACKEND_URL: http://backend:5000
+      BOT_USERNAME: ${BOT_USERNAME:-admin}
+      BOT_PASSWORD: ${BOT_PASSWORD:-}
+      BOT_TOTP_SECRET: ${BOT_TOTP_SECRET:-}
+      OLLAMA_BASE_URL: http://ollama:11434
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-llama3.2:3b}
     depends_on:
       - backend
+      - ollama
     profiles:
       - with-bot
 

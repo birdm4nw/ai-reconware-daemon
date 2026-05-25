@@ -63,9 +63,32 @@ export interface DeepDive {
   entropy: number;
   file_type: string;
   imports_found: string[];
+  virustotal_data?: VirusTotalData | null;
   agent_summary: string;
   impact_assessment: string;
   created_at: string;
+}
+
+export interface VirusTotalData {
+  available: boolean;
+  reason?: string;
+  permalink?: string;
+  verdict?: "malicious" | "suspicious" | "clean" | "unknown";
+  detection_ratio?: string;
+  total_engines?: number;
+  family?: string | null;
+  first_seen?: string | null;
+  last_analysis?: string | null;
+  tags?: string[];
+  top_flagged_engines?: Array<{ engine: string; category: string; result: string }>;
+  reputation?: number | null;
+  stats?: {
+    malicious: number;
+    suspicious: number;
+    harmless: number;
+    undetected: number;
+    timeout: number;
+  };
 }
 
 export interface YaraMatch {

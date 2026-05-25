@@ -1,0 +1,18 @@
+# Ollama with llama3.2:3b model pre-baked into the image.
+# Pre-pulling avoids waiting 5+ min for the model to download on every cold start.
+# Final image size: ~2.5 GB (Ollama base ~500MB + llama3.2:3b ~2GB).
+
+FROM ollama/ollama:latest
+
+# Start ollama in background, pull the model, then stop.
+# This bakes the model files into the image layer.
+RUN ollama serve & \
+    SERVE_PID=$! && \
+    sleep 5 && \
+    ollama pull llama3.2:3b && \
+    kill $SERVE_PID && \
+    wait $SERVE_PID 2>/dev/null || true
+
+EXPOSE 11434
+
+# Default ollama entrypoint runs `ollama serve`

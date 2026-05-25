@@ -25,14 +25,14 @@ def run_deep_dive(file_bytes: bytes, filename: str) -> dict:
             [sys.executable, str(ROOT / "agent" / "agent.py"), "--input", tmp_path, "--json"],
             capture_output=True,
             text=True,
-            timeout=120,
+            timeout=180,  # VT lookup + LLM synthesis can take ~10–60s combined
             cwd=str(ROOT),
         )
         if result.returncode != 0:
             return {"error": result.stderr[:500], "agent_summary": "Agent execution failed."}
         return json.loads(result.stdout)
     except subprocess.TimeoutExpired:
-        return {"error": "Agent timed out", "agent_summary": "Analysis timed out after 120s."}
+        return {"error": "Agent timed out", "agent_summary": "Analysis timed out after 180s."}
     except json.JSONDecodeError as e:
         return {"error": f"Invalid JSON from agent: {e}", "agent_summary": "Parsing error."}
     finally:

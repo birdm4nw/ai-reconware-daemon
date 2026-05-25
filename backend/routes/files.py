@@ -3,14 +3,16 @@ import hashlib
 from flask import Blueprint, request, jsonify, current_app
 from backend.extensions import db
 from backend.models import BinaryFile
-from backend.services import blob_service
+from backend.services import blob_service, ml_service
 from backend.auth import login_required
 
 files_bp = Blueprint("files", __name__)
 
+# Models are trained on Windows PE only (MalDeb dataset).
+# Other formats (ELF, Mach-O, scripts, installers) are not in distribution
+# and the classifier should not be invoked on them.
 ALLOWED_EXTENSIONS = {
-    ".exe", ".dll", ".sys", ".bin", ".elf", ".so", ".bat", ".ps1",
-    ".vbs", ".js", ".jar", ".apk", ".pdf", ".doc", ".docx", ".zip"
+    ".exe", ".dll", ".sys", ".scr", ".cpl", ".drv", ".ocx",
 }
 
 
@@ -60,3 +62,41 @@ def upload_file():
         "file_id": binary.id,
         "file": binary.to_dict(),
     }), 201
+
+
+@files_bp.route("/upload-image", methods=["POST"])
+@login_required
+def upload_image_diagnostic():
+    """
+    Diagnostic endpoint — accepts a pre-rendered PNG/JPEG and runs the
+    3-model ensemble on it directly (skips the binary→image conversion).
+
+    Use this to validate the models against in-distribution samples (e.g. the
+    original MalDeb dataset PNGs) without going through Blob Storage or DB.
+    Nothing is persisted.
+
+    Form fields:
+      file: the image (PNG/JPEG)
+
+    Returns: same shape as /api/analyze (verdict, confidence, ensemble_score,
+    model_scores) plus filename + sha256 of the uploaded image.
+    """
+    if "file" not in request.files:
+        return jsonify({"error": "No file provided"}), 400
+
+    image_file = request.files["file"]
+    image_bytes = image_file.read()
+    if len(image_bytes) == 0:
+        return jsonify({"error": "Empty file"}), 400
+
+    sha = hashlib.sha256(image_bytes).hexdigest()
+
+    try:
+        result = ml_service.analyze_image_bytes(image_bytes)
+    except Exception as exc:  # noqa: BLE001 — diagnostic endpoint, surface any error
+        return jsonify({"error": f"Inference failed: {exc}"}), 500
+
+    result["filename"] = image_file.filename or "image.png"
+    result["sha256"] = sha
+    result["mode"] = "image-direct"
+    return jsonify(result), 200

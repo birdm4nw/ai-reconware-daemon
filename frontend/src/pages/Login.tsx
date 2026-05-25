@@ -104,7 +104,7 @@ export default function LoginPage() {
                 className="input"
                 type="text"
                 autoComplete="username"
-                placeholder="admin"
+                placeholder="your username"
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
                 autoFocus

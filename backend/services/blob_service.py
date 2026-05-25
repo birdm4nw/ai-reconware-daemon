@@ -29,8 +29,21 @@ def upload_binary(file_bytes: bytes, filename: str, container: str = None) -> st
 def download_binary(blob_url_or_path: str) -> bytes:
     """Download binary from Azure Blob or local path."""
     if blob_url_or_path.startswith("https://"):
-        from azure.storage.blob import BlobClient
-        blob_client = BlobClient.from_blob_url(blob_url_or_path)
+        # Extract blob name from URL and use connection string for auth.
+        # Example URL: https://acct.blob.core.windows.net/container/blob_name
+        from urllib.parse import urlparse
+        parsed = urlparse(blob_url_or_path)
+        # path = "/container/blob_name"
+        parts = parsed.path.lstrip("/").split("/", 1)
+        if len(parts) != 2:
+            raise ValueError(f"Cannot parse blob URL: {blob_url_or_path}")
+        container, blob_name = parts
+
+        conn_str = os.environ.get("AZURE_STORAGE_CONNECTION_STRING", "")
+        if not conn_str:
+            raise RuntimeError("AZURE_STORAGE_CONNECTION_STRING not set")
+        client = BlobServiceClient.from_connection_string(conn_str)
+        blob_client = client.get_blob_client(container=container, blob=blob_name)
         return blob_client.download_blob().readall()
     else:
         filename = blob_url_or_path.split("/")[-1]

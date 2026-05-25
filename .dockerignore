@@ -1,0 +1,39 @@
+# Dataset (20k+ images — NOT needed at runtime)
+maldeb-dataset/
+
+# Git
+.git/
+.gitignore
+
+# Node modules (frontend has its own build)
+frontend/node_modules/
+
+# Python caches
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Environment files with secrets
+.env
+.env.*
+
+# TOTP QR codes
+totp_qr_*.png
+
+# Training results (not needed for inference)
+ml/results/
+
+# Best model variants (only need final models)
+ml/models/*_best.*
+
+# Local uploads
+uploads/
+
+# IDE
+.vscode/
+.idea/
+
+# Docs and misc
+docs/
+*.md
+reconware_icon.png

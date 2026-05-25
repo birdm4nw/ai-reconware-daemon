@@ -2,16 +2,28 @@ FROM python:3.11-slim
 
 WORKDIR /app
 
+# System deps for psycopg2, Pillow, file analysis
 RUN apt-get update && apt-get install -y --no-install-recommends \
-    libpq-dev gcc curl \
+    libpq-dev gcc curl file libmagic1 \
     && rm -rf /var/lib/apt/lists/*
 
-COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
+# Install Python deps (prod — no tensorflow-metal)
+COPY requirements-prod.txt .
+RUN pip install --no-cache-dir -r requirements-prod.txt
 
-COPY . .
+# Copy application code
+COPY backend/ backend/
+COPY ml/ ml/
+COPY agent/ agent/
+COPY telegram_bot/ telegram_bot/
+COPY create_user.py .
+COPY migrations/ migrations/
+
+# Create upload directories
+RUN mkdir -p uploads/visualizations
 
 ENV FLASK_ENV=production
+ENV TF_CPP_MIN_LOG_LEVEL=2
 EXPOSE 5000
 
 CMD ["gunicorn", "--bind", "0.0.0.0:5000", "--workers", "2", "--timeout", "120", "backend.app:create_app()"]

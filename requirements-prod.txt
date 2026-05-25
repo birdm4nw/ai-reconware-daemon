@@ -1,0 +1,36 @@
+# Production requirements (Linux containers — no Apple Silicon deps)
+
+# Core ML
+tensorflow>=2.16.0,<2.19.0
+scikit-learn>=1.4.0
+numpy>=1.26.0,<2.0.0
+Pillow>=10.0.0
+matplotlib>=3.8.0
+
+# Backend
+Flask>=3.0.0
+Flask-SQLAlchemy>=3.1.0
+Flask-Migrate>=4.0.0
+Flask-CORS>=4.0.0
+psycopg2-binary>=2.9.9
+gunicorn>=21.0.0
+
+# Auth
+PyJWT>=2.8.0
+bcrypt>=4.1.0
+pyotp>=2.9.0
+qrcode[pil]>=7.4
+
+# Azure
+azure-storage-blob>=12.19.0
+
+# Agent
+requests>=2.31.0
+langchain>=0.1.0
+langchain-community>=0.0.20
+
+# Telegram bot
+python-telegram-bot>=20.7
+
+# Dev
+python-dotenv>=1.0.0

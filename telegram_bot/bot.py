@@ -324,10 +324,42 @@ async def fallback_response(update, user_msg, findings_data, recent_data):
 
 # ─── Main ────────────────────────────────────────────────────────
 
+def _steal_polling_lock():
+    """
+    Before starting polling, force-clear any stale getUpdates session held by a
+    previous bot instance. This avoids "Conflict: terminated by other
+    getUpdates request" loops that happen during container rolling deploys.
+    """
+    import time
+    for attempt in range(3):
+        try:
+            # Delete any webhook + drop pending updates
+            r1 = requests.post(
+                f"https://api.telegram.org/bot{BOT_TOKEN}/deleteWebhook",
+                params={"drop_pending_updates": "true"},
+                timeout=10,
+            )
+            # Calling getUpdates with offset=-1 timeout=0 reclaims the polling lock
+            r2 = requests.get(
+                f"https://api.telegram.org/bot{BOT_TOKEN}/getUpdates",
+                params={"offset": -1, "timeout": 0},
+                timeout=10,
+            )
+            print(f"[startup] Lock-steal attempt {attempt+1}: webhook={r1.status_code}, getUpdates={r2.status_code}", flush=True)
+            if r1.status_code == 200 and r2.status_code == 200:
+                return
+        except Exception as e:
+            print(f"[startup] Lock-steal attempt {attempt+1} failed: {e}", flush=True)
+        time.sleep(3)
+
+
 def main():
     if not BOT_TOKEN:
-        print("Error: TELEGRAM_BOT_TOKEN not set")
+        print("Error: TELEGRAM_BOT_TOKEN not set", flush=True)
         sys.exit(1)
+
+    # Force-clear any previous polling session before starting
+    _steal_polling_lock()
 
     app = Application.builder().token(BOT_TOKEN).build()
 
@@ -341,8 +373,10 @@ def main():
     # Natural language messages
     app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, handle_message))
 
-    print("ReconWare Bot started. Polling...")
-    app.run_polling(allowed_updates=Update.ALL_TYPES)
+    print("ReconWare Bot started. Polling...", flush=True)
+    # drop_pending_updates discards anything that piled up while we were down,
+    # avoiding a burst of replies on startup
+    app.run_polling(allowed_updates=Update.ALL_TYPES, drop_pending_updates=True)
 
 
 if __name__ == "__main__":
