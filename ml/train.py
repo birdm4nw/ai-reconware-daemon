@@ -19,6 +19,7 @@ from pathlib import Path
 import tensorflow as tf
 from tensorflow.keras import layers, models, optimizers, callbacks
 from tensorflow.keras.applications import ResNet50, EfficientNetB0
+import keras_tuner as kt
 
 ROOT = Path(__file__).parent.parent
 sys.path.insert(0, str(ROOT))
@@ -93,6 +94,71 @@ def build_efficientnet(input_shape=(224, 224, 3)) -> tf.keras.Model:
         layers.Dense(1, activation="sigmoid"),
     ], name="EfficientNetB0")
     return model
+
+
+# ---------------------------------------------------------------------------
+# Hyperparameter tuning (CustomCNN)
+# ---------------------------------------------------------------------------
+
+def build_tunable_cnn(hp):
+    """CustomCNN with tunable hyperparameters for Keras Tuner."""
+    model = models.Sequential(name="CustomCNN_Tuned")
+    model.add(layers.Input(shape=(224, 224, 3)))
+
+    for i, default in enumerate([32, 64, 128, 256]):
+        filters = hp.Choice(f"filters_b{i+1}", [default // 2, default, default * 2])
+        model.add(layers.Conv2D(filters, 3, activation="relu", padding="same"))
+        model.add(layers.BatchNormalization())
+        model.add(layers.MaxPooling2D(2) if i < 3 else layers.GlobalAveragePooling2D())
+
+    model.add(layers.Dense(hp.Choice("dense_units", [128, 256, 512]), activation="relu"))
+    model.add(layers.Dropout(hp.Choice("dropout", [0.3, 0.4, 0.5, 0.6])))
+    model.add(layers.Dense(1, activation="sigmoid"))
+
+    model.compile(
+        optimizer=optimizers.Adam(hp.Choice("lr", [1e-2, 1e-3, 1e-4])),
+        loss="binary_crossentropy",
+        metrics=["accuracy"],
+    )
+    return model
+
+
+def run_tuning(train_ds, val_ds, test_ds, max_trials=10, epochs=15):
+    """Run RandomSearch and return best hyperparameters."""
+    tuner = kt.RandomSearch(
+        build_tunable_cnn,
+        objective="val_accuracy",
+        max_trials=max_trials,
+        executions_per_trial=1,
+        directory=str(RESULTS_DIR / "tuning"),
+        project_name="custom_cnn",
+        overwrite=True,
+    )
+
+    tuner.search(
+        train_ds, validation_data=val_ds, epochs=epochs,
+        callbacks=[
+            callbacks.EarlyStopping(monitor="val_loss", patience=4, restore_best_weights=True),
+        ],
+        verbose=1,
+    )
+
+    best_hp = tuner.get_best_hyperparameters(1)[0].values
+    best_model = tuner.get_best_models(1)[0]
+    _, test_acc = best_model.evaluate(test_ds, verbose=0)
+
+    print(f"\n{'='*60}")
+    print("TUNING RESULTS — Best hyperparameters:")
+    for k, v in best_hp.items():
+        print(f"  {k}: {v}")
+    print(f"  test_accuracy: {test_acc:.4f}")
+
+    report = {"best_hyperparameters": best_hp, "test_accuracy": round(test_acc, 4)}
+    with open(RESULTS_DIR / "tuning_report.json", "w") as f:
+        json.dump(report, f, indent=2)
+    print(f"Tuning report saved → {RESULTS_DIR / 'tuning_report.json'}")
+
+    return best_hp
 
 
 # ---------------------------------------------------------------------------
@@ -199,6 +265,10 @@ def main():
     parser.add_argument("--fine-tune-epochs", type=int, default=5, help="Fine-tuning epochs")
     parser.add_argument("--models", nargs="+", default=["cnn", "resnet50", "efficientnet"],
                         choices=["cnn", "resnet50", "efficientnet"])
+    parser.add_argument("--tune", action="store_true",
+                        help="Run hyperparameter tuning on CustomCNN before training")
+    parser.add_argument("--tune-trials", type=int, default=10,
+                        help="Number of tuning trials (default: 10)")
     args = parser.parse_args()
 
     print(f"GPU available: {tf.config.list_physical_devices('GPU')}")
@@ -215,6 +285,13 @@ def main():
         "resnet50": build_resnet50,
         "efficientnet": build_efficientnet,
     }
+
+    # Optional: hyperparameter tuning for CustomCNN
+    if args.tune:
+        print(f"\n{'='*60}")
+        print(f"HYPERPARAMETER TUNING — {args.tune_trials} trials")
+        print('='*60)
+        run_tuning(train_ds, val_ds, test_ds, max_trials=args.tune_trials, epochs=args.epochs)
 
     all_metrics = {}
 
