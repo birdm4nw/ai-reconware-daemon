@@ -27,6 +27,12 @@ def extract_strings(file_bytes: bytes, min_length: int = MIN_LENGTH) -> list[str
     return [m.decode("ascii", errors="ignore") for m in matches]
 
 
+def extract_utf16le_strings(file_bytes: bytes, min_length: int = MIN_LENGTH) -> list[str]:
+    """Extract UTF-16LE printable strings (common in Windows PE resources)."""
+    pattern = re.compile(rb"(?:[\x20-\x7E]\x00){" + str(min_length).encode() + rb",}")
+    return [m.decode("utf-16le", errors="ignore") for m in pattern.findall(file_bytes)]
+
+
 def filter_suspicious(strings: list[str]) -> list[str]:
     return [s for s in strings if _SUSPICIOUS_RE.search(s)]
 
@@ -43,12 +49,18 @@ def compute_entropy(data: bytes) -> float:
 def analyze_strings(file_bytes: bytes) -> dict:
     all_strings = extract_strings(file_bytes)
     suspicious = filter_suspicious(all_strings)
+    # Imported lazily to keep this tool usable on its own.
+    from agent.safety import detect_injection_markers
+    injection_candidates = detect_injection_markers(
+        all_strings + extract_utf16le_strings(file_bytes)
+    )
     entropy = compute_entropy(file_bytes)
 
     return {
         "total_strings": len(all_strings),
         "suspicious_strings": suspicious[:50],  # cap at 50
         "entropy": entropy,
+        "injection_candidates": injection_candidates,
         "entropy_note": (
             "High entropy (>7.0) suggests encryption/packing"
             if entropy > 7.0 else

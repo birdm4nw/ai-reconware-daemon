@@ -26,7 +26,7 @@ services:
     environment:
       FLASK_ENV: production
       DATABASE_URL: postgresql://reconware_user:${POSTGRES_PASSWORD:-devpassword}@db:5432/reconware_db
-      SECRET_KEY: ${SECRET_KEY:-dev-secret-change-me}
+      SECRET_KEY: ${SECRET_KEY:?Set SECRET_KEY (e.g. openssl rand -base64 48) in .env}
       OLLAMA_BASE_URL: http://ollama:11434
       OLLAMA_MODEL: ${OLLAMA_MODEL:-llama3.2:3b}
       TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
